@@ -1,13 +1,12 @@
 [project]
 name = "edge-tts-mcp"
-version = "0.1.1"
+version = "0.2.0"
 description = "A Text-to-Speech (TTS) service based on Model Context Protocol (MCP), using Microsoft Edge TTS engine"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "mcp[cli]>=1.9.3",
-    "edge-tts==7.0.2",
-    "nest-asyncio==1.6.0",
+    "mcp[cli]>=1.9.3,<2",
+    "edge-tts>=7.2.0",
 ]
 
 [project.scripts]
