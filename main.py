@@ -5,7 +5,6 @@ from typing import List, Dict, Optional
 import edge_tts
 import asyncio
 import nest_asyncio
-from mcp.server.fastmcp import FastMCP
 
 nest_asyncio.apply()
 
@@ -69,7 +68,7 @@ def tts(text: str, voice: str, srt_enable: bool = False) -> Dict[str, str]:
         srt_path = os.path.join(OUTPUT_DIR, f"{filename}.srt")
         
         # Generate speech using synchronous method
-        communicate = edge_tts.Communicate(text, voice)
+        communicate = edge_tts.Communicate(text, voice, proxy=os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy"))
         
         # If subtitle file generation is needed, initialize SubMaker
         submaker = None
@@ -82,7 +81,7 @@ def tts(text: str, voice: str, srt_enable: bool = False) -> Dict[str, str]:
                 for chunk in communicate.stream_sync():
                     if chunk["type"] == "audio":
                         file.write(chunk["data"])
-                    elif chunk["type"] == "WordBoundary" and submaker:
+                    elif chunk["type"] in ("WordBoundary", "SentenceBoundary") and submaker:
                         submaker.feed(chunk)
         except Exception as e:
             # If generation fails, clean up possibly created files
