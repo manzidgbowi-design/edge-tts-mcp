@@ -1,118 +1,126 @@
-from mcp.server.fastmcp import FastMCP
 import os
+import uuid
 from datetime import datetime
-from typing import List, Dict, Optional
+from typing import Dict, List, Optional
+
 import edge_tts
-import asyncio
-import nest_asyncio
 from mcp.server.fastmcp import FastMCP
-
-nest_asyncio.apply()
-
-_voice_manager: Optional[edge_tts.VoicesManager] = None
-_voice_manager_lock = asyncio.Lock()
 
 server = FastMCP("TTS Server")
 
-OUTPUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output")
-os.makedirs(OUTPUT_DIR, exist_ok=True)
+# Where audio and subtitle files are written. Override with EDGE_TTS_OUTPUT_DIR.
+OUTPUT_DIR = os.path.abspath(
+    os.path.expanduser(os.environ.get("EDGE_TTS_OUTPUT_DIR", "~/edge-tts-output"))
+)
 
-async def _get_voice_manager() -> edge_tts.VoicesManager:
-    """Get voice manager instance, thread-safe"""
-    global _voice_manager
-    if _voice_manager is None:
-        async with _voice_manager_lock:
-            if _voice_manager is None:  # Double-checked locking
-                _voice_manager = await edge_tts.VoicesManager.create()
-    return _voice_manager
+# edge-tts does not pick up the proxy for its WebSocket connection on its own.
+PROXY = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or None
 
-@server.tool(name="list_voice", description="Get available voice list")
-def list_voice() -> List[Dict[str, str]]:
+_voices: Optional[List[dict]] = None
+
+
+async def _get_voices() -> List[dict]:
+    """Fetch the voice list once and cache it."""
+    global _voices
+    if _voices is None:
+        _voices = await edge_tts.list_voices(proxy=PROXY)
+    return _voices
+
+
+@server.tool(name="list_voice", description="Get available voices, optionally filtered")
+async def list_voice(locale: str = "", gender: str = "") -> List[Dict[str, str]]:
     """
-    Get available voice list
-    
+    Get available voices.
+
+    Args:
+        locale: Optional language or locale prefix, e.g. "fr" or "fr-FR".
+        gender: Optional "Male" or "Female".
+
     Returns:
-        Available voice list, each voice contains ShortName, Gender, Locale and other information, ShortName value is used to select appropriate voice parameter
+        Voices with ShortName (use it as the `voice` of `tts`), Gender and Locale.
     """
     try:
-        voice_manager = asyncio.run(_get_voice_manager())
-        return voice_manager.voices
+        voices = await _get_voices()
     except Exception as e:
-        raise ValueError(f"Failed to get voice list: {str(e)}")
+        raise ValueError(f"Failed to get voice list: {e}")
+
+    result = []
+    for v in voices:
+        if locale and not v["Locale"].lower().startswith(locale.lower()):
+            continue
+        if gender and v["Gender"].lower() != gender.lower():
+            continue
+        result.append(
+            {"ShortName": v["ShortName"], "Gender": v["Gender"], "Locale": v["Locale"]}
+        )
+    return result
+
 
 @server.tool(name="tts", description="Convert text to speech and return audio file path")
-def tts(text: str, voice: str, srt_enable: bool = False) -> Dict[str, str]:
+async def tts(
+    text: str,
+    voice: str,
+    srt_enable: bool = False,
+    rate: str = "+0%",
+    volume: str = "+0%",
+    pitch: str = "+0Hz",
+) -> Dict[str, str]:
     """
-    Convert text to speech and return audio file and subtitle file paths. Before calling this method, you must first call list_voice to get the available voice list, and select the appropriate voice parameter based on the input text parameter.
-    
+    Convert text to speech and return the audio file path (and subtitle path).
+    Call list_voice first to choose a voice that matches the text's language.
+
     Args:
-        text: Text to be converted to speech (required)
-        voice: Voice name, can be obtained through list_voice, ShortName value (required)
-        srt_enable: Whether to generate subtitle file, default is False
-    
+        text: Text to convert (required).
+        voice: Voice ShortName from list_voice, e.g. "fr-FR-DeniseNeural" (required).
+        srt_enable: Also write an .srt subtitle file. Default False.
+        rate: Speaking speed change, e.g. "-20%" or "+10%".
+        volume: Volume change, e.g. "-50%" or "+20%".
+        pitch: Pitch change, e.g. "-5Hz" or "+10Hz".
+
     Returns:
-        Dictionary containing audio file and subtitle file paths
+        {"audio_path": ..., "subtitle_path": ... (only if srt_enable)}
     """
-    # Input validation
     if not text or not text.strip():
         raise ValueError("Text content cannot be empty")
     if not voice or not voice.strip():
         raise ValueError("Voice name cannot be empty")
-    
+
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+    # Timestamp plus a random suffix so calls in the same second don't collide.
+    filename = f"tts_{datetime.now():%Y%m%d_%H%M%S}_{uuid.uuid4().hex[:6]}"
+    mp3_path = os.path.join(OUTPUT_DIR, f"{filename}.mp3")
+    srt_path = os.path.join(OUTPUT_DIR, f"{filename}.srt")
+
     try:
-        # Generate filename with timestamp
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = f"tts_{timestamp}"
-        
-        # Set output file paths
-        mp3_path = os.path.join(OUTPUT_DIR, f"{filename}.mp3")
-        srt_path = os.path.join(OUTPUT_DIR, f"{filename}.srt")
-        
-        # Generate speech using synchronous method
-        communicate = edge_tts.Communicate(text, voice)
-        
-        # If subtitle file generation is needed, initialize SubMaker
-        submaker = None
-        if srt_enable:
-            submaker = edge_tts.SubMaker()
-        
-        # Generate audio file
-        try:
-            with open(mp3_path, "wb") as file:
-                for chunk in communicate.stream_sync():
-                    if chunk["type"] == "audio":
-                        file.write(chunk["data"])
-                    elif chunk["type"] == "WordBoundary" and submaker:
-                        submaker.feed(chunk)
-        except Exception as e:
-            # If generation fails, clean up possibly created files
-            if os.path.exists(mp3_path):
-                os.remove(mp3_path)
-            raise e
-        
-        # If subtitle file generation is needed
-        if srt_enable and submaker:
-            try:
-                with open(srt_path, "w", encoding="utf-8") as srt_file:
-                    srt_file.write(submaker.get_srt())
-            except Exception as e:
-                # If subtitle generation fails, clean up audio file
-                if os.path.exists(mp3_path):
-                    os.remove(mp3_path)
-                raise e
-        
+        communicate = edge_tts.Communicate(
+            text, voice, rate=rate, volume=volume, pitch=pitch, proxy=PROXY
+        )
+        submaker = edge_tts.SubMaker() if srt_enable else None
+
+        with open(mp3_path, "wb") as f:
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    f.write(chunk["data"])
+                elif submaker and chunk["type"] in ("WordBoundary", "SentenceBoundary"):
+                    submaker.feed(chunk)
+
         result = {"audio_path": mp3_path}
-        if srt_enable:
+        if submaker:
+            with open(srt_path, "w", encoding="utf-8") as f:
+                f.write(submaker.get_srt())
             result["subtitle_path"] = srt_path
-            
         return result
     except Exception as e:
-        raise ValueError(f"TTS conversion failed: {str(e)}")
+        for path in (mp3_path, srt_path):
+            if os.path.exists(path):
+                os.remove(path)
+        raise ValueError(f"TTS conversion failed: {e}")
+
 
 def main():
-    """Main entry point for the application"""
+    """Main entry point: run the MCP server over stdio."""
     server.run()
 
-# Run server through stdio
+
 if __name__ == "__main__":
     main()

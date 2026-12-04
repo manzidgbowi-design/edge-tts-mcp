@@ -6,8 +6,8 @@ This is a Text-to-Speech (TTS) service based on Model Context Protocol (MCP), us
 
 This service provides two main tools:
 
-1. `list_voice`: Get available voice list, equivalent to `edge-tts --list-voices` command functionality
-2. `tts`: Convert text to speech and return generated audio file and subtitle file paths
+1. `list_voice(locale="", gender="")`: Get available voices, optionally filtered by locale prefix (e.g. `fr` or `fr-FR`) and gender (`Male`/`Female`)
+2. `tts(text, voice, srt_enable=False, rate="+0%", volume="+0%", pitch="+0Hz")`: Convert text to speech and return generated audio file and subtitle file paths
 
 ## Requirements
 
@@ -35,3 +35,25 @@ Add the following content to the MCP configuration:
     }
 }
 ```
+
+## Configuration
+
+| Environment variable | Default | Purpose |
+|---|---|---|
+| `EDGE_TTS_OUTPUT_DIR` | `~/edge-tts-output` | Folder where `.mp3` and `.srt` files are written |
+| `HTTPS_PROXY` | none | Proxy used for the connection to Microsoft's service |
+
+Example with a custom output folder:
+
+```json
+{
+    "mcpServers": {
+        "edge-tts-mcp": {
+            "command": "uvx",
+            "args": ["edge_tts_mcp"],
+            "env": {"EDGE_TTS_OUTPUT_DIR": "/path/to/audio"}
+        }
+    }
+}
+```
+
