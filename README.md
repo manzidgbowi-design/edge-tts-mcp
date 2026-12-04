@@ -42,6 +42,10 @@ Add the following content to the MCP configuration:
 |---|---|---|
 | `EDGE_TTS_OUTPUT_DIR` | `~/edge-tts-output` | Folder where `.mp3` and `.srt` files are written |
 | `HTTPS_PROXY` | none | Proxy used for the connection to Microsoft's service |
+| `PORT` | none | When set, serve over HTTP (remote mode) instead of stdio |
+| `MCP_SECRET` | none | Remote mode: the MCP address becomes `/<MCP_SECRET>/mcp` |
+| `PUBLIC_URL` | `RENDER_EXTERNAL_URL` | Remote mode: public address used in audio links |
+| `EDGE_TTS_KEEP_SECONDS` | `3600` | Remote mode: how long generated files are kept |
 
 Example with a custom output folder:
 
@@ -56,4 +60,19 @@ Example with a custom output folder:
     }
 }
 ```
+
+## Remote mode (claude.ai connector)
+
+With `PORT` set, the server speaks MCP over HTTP, and `tts` returns download links
+(`audio_url`, `subtitle_url`) instead of local paths.
+
+Deploy on [Render](https://render.com): **New → Blueprint**, pick this repository
+(it uses `render.yaml`). When it is live, copy the generated `MCP_SECRET` from the
+service's **Environment** tab. The connector address is:
+
+```
+https://<your-app>.onrender.com/<MCP_SECRET>/mcp
+```
+
+In claude.ai: **Settings → Connectors → Add custom connector**, paste that address.
 
