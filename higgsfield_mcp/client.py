@@ -92,6 +92,11 @@ def error_for(response: httpx.Response, action: str) -> ToolError:
         503: "Modèle indisponible ou file temporairement fermée. Réessayez plus tard.",
     }
     text = messages.get(code, "Erreur du serveur Higgsfield." if code >= 500 else "Erreur.")
+    if code == 403 and "not_enough_credits" in detail:
+        text = (
+            "Crédits insuffisants sur le compte Higgsfield : rechargez le solde sur "
+            "https://open.higgsfield.ai puis relancez. Rien n'a été créé ni facturé."
+        )
     if code == 429 and response.headers.get("Retry-After"):
         text += f" Réessayez dans {response.headers['Retry-After']} s."
     msg = f"{action} : HTTP {code}. {text}"
