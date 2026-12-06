@@ -32,22 +32,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def find_video_url(result: Any) -> str | None:
-    """Return the first video URL in the completed response, if any."""
-    if not isinstance(result, dict):
-        return None
-    video = result.get("video")
-    if isinstance(video, dict) and isinstance(video.get("url"), str):
-        return video["url"]
-    for key in ("videos", "outputs", "output"):
-        items = result.get(key)
-        if isinstance(items, dict):
-            items = [items]
-        if isinstance(items, list):
-            for item in items:
-                if isinstance(item, dict) and isinstance(item.get("url"), str):
-                    return item["url"]
-    url = result.get("url")
-    return url if isinstance(url, str) else None
+    """Return the documented completed-video URL (``result["video"]["url"]``)."""
+    video = result.get("video") if isinstance(result, dict) else None
+    url = video.get("url") if isinstance(video, dict) else None
+    return url if isinstance(url, str) and url else None
 
 
 def main() -> int:
