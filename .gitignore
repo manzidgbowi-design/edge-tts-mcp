@@ -14,3 +14,7 @@ wheels/
 .vscode
 
 output/
+# Local secrets (Higgsfield HF_KEY etc.)
+.env
+.env.local
+.env.*.local
