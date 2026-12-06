@@ -14,3 +14,4 @@ wheels/
 .vscode
 
 output/
+.env

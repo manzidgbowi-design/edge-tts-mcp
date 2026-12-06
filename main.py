@@ -11,6 +11,8 @@ from mcp.server.fastmcp import FastMCP
 from starlette.requests import Request
 from starlette.responses import FileResponse, PlainTextResponse
 
+from higgsfield_mcp.tools import register as register_higgsfield
+
 # edge-tts only trusts certifi's CAs. Behind a TLS-inspecting proxy, use the system bundle.
 if os.environ.get("SSL_CERT_FILE"):
     certifi.where = lambda: os.environ["SSL_CERT_FILE"]
@@ -184,6 +186,10 @@ async def tts(
         if srt_enable:
             result["subtitle_path"] = srt_path
     return result
+
+
+# Higgsfield image and video generation tools (key: HF_API_KEY, server-side only).
+register_higgsfield(server, remote=REMOTE, state_dir=OUTPUT_DIR)
 
 
 def main():

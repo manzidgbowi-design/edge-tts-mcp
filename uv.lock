@@ -351,16 +351,20 @@ wheels = [
 
 [[package]]
 name = "edge-tts-mcp"
-version = "0.2.0"
-source = { virtual = "." }
+version = "0.3.0"
+source = { editable = "." }
 dependencies = [
     { name = "edge-tts" },
+    { name = "httpx" },
+    { name = "jsonschema" },
     { name = "mcp", extra = ["cli"] },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "edge-tts", specifier = ">=7.2.0" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "jsonschema", specifier = ">=4.20" },
     { name = "mcp", extras = ["cli"], specifier = ">=1.9.3,<2" },
 ]
 

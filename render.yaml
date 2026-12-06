@@ -12,3 +12,6 @@ services:
       # Secret part of the MCP address: https://<your-app>.onrender.com/<MCP_SECRET>/mcp
       - key: MCP_SECRET
         generateValue: true
+      # Higgsfield: paste the complete key copied from https://open.higgsfield.ai/api-keys
+      - key: HF_API_KEY
+        sync: false

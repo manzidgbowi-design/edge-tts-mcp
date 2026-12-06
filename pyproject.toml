@@ -1,13 +1,26 @@
 [project]
 name = "edge-tts-mcp"
-version = "0.2.0"
+version = "0.3.0"
 description = "A Text-to-Speech (TTS) service based on Model Context Protocol (MCP), using Microsoft Edge TTS engine"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "mcp[cli]>=1.9.3,<2",
     "edge-tts>=7.2.0",
+    "httpx>=0.27",
+    "jsonschema>=4.20",
 ]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["main"]
+packages = ["higgsfield_mcp"]
+
+[tool.setuptools.package-data]
+higgsfield_mcp = ["catalog.json"]
 
 [project.scripts]
 edge_tts_mcp = "main:main"
